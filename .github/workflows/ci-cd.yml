@@ -1,0 +1,99 @@
+name: Python CI/CD Pipeline
+
+on:
+    push:
+        branches:
+            - main
+    
+    workflow_dispatch:
+
+env:
+    APP_NAME: github-actions-demo
+
+jobs:
+
+    test:
+        runs-on: ubuntu-latest
+
+        steps:
+
+            - name: Checkout
+              uses: actions/checkout@v7.0.1
+
+            - name: Setup Python
+              uses: actions/setup-python@v7.1.0
+              with:
+                python-version: "3.12"
+            
+            - name: Install dependencies
+              run: |
+                  pip install -r requirements.txt
+
+            - name: Run tests
+              run: |
+                pytest
+
+    security:
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7.0.1
+
+            - name: Setup Python
+              uses: actions/setup-python@v7.1.0
+              with:
+                python-version: "3.12"
+            
+            - name: Install dependencies
+              run: |
+                  pip install -r requirements.txt
+
+            - name: Check dependencies
+              run: |
+                pip install pip-audit
+                pip-audit
+
+    build:
+        needs: [test, security]
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7.0.1
+
+            - name: Create build package
+              run: |
+                mkdir -p dist
+                cp -r app dist/
+                cp requirements.txt dist/
+                tar -czf app-build.tar.gz dist/
+
+            - name: Upload a Build Artifact
+              uses: actions/upload-artifact@v7.0.2
+              with:
+                name: application-build
+                path: app-build.tar.gz
+                retention-days: 7
+                
+    deploy:
+        needs: build
+        runs-on: ubuntu-latest
+
+        env:
+            ENVIRONMENT: development
+
+        steps:
+            - name: Download build artifact
+              uses: actions/download-artifact@v4
+              with:
+                name: application-build
+
+            - name: Deployment stage
+              run: |
+                echo "Deploying $APP_NAME"
+                echo "Environment: $ENVIRONMENT"
+                ls -lh app-build.tar.gz
+                echo "Deployment simulation completed"
+
+        
